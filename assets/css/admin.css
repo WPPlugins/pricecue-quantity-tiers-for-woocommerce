@@ -1,0 +1,25 @@
+.pcqt-admin-wrap h3 {
+    margin-top: 1.5rem;
+}
+
+.pcqt-tier-table input[type="text"],
+.pcqt-tier-table input[type="number"],
+.pcqt-tier-table select {
+    width: 100%;
+    min-width: 90px;
+}
+
+.pcqt-tier-table th:first-child,
+.pcqt-tier-table td:first-child {
+    width: 80px;
+}
+
+.pcqt-tier-table th:last-child,
+.pcqt-tier-table td:last-child {
+    width: 70px;
+    text-align: right;
+}
+
+.pcqt-label-table th {
+    padding-left: 0;
+}
