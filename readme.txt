@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.0.14
+Stable tag: 1.0.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,7 @@ PriceCue uses real WooCommerce cart quantities. If a shopper changes the quantit
 * Native WooCommerce quantity field remains authoritative.
 * Quantity card and WooCommerce quantity input stay synchronized.
 * Final-tier helper text for quantities above the last threshold.
+* Editable storefront text formats for unit price, savings and quantity notes in any language.
 * Customer-facing cart, checkout, and order label based on the actual quantity.
 * Hidden audit metadata for order records.
 * Price ceiling protection: PriceCue will not raise the current WooCommerce product price.
@@ -55,7 +56,7 @@ Do not use another dynamic pricing or quantity pricing plugin on the same PriceC
 3. Activate PriceCue Quantity Tiers for WooCommerce.
 4. Go to WooCommerce > PriceCue Quantity Tiers.
 5. Add a rule, assign one or more simple products, and configure unique quantity thresholds beginning at quantity 1.
-6. Configure the storefront selector headline and customer-facing metadata labels as needed.
+6. Configure the storefront selector headline, optional text formats and customer-facing metadata labels as needed. Leave the new text formats blank to use the defaults.
 
 == Pricing behavior ==
 
@@ -110,6 +111,11 @@ No. PriceCue does not include analytics, telemetry, tracking pixels, or remote A
 3. Cart line showing the customer-facing quantity label.
 
 == Changelog ==
+
+= 1.0.15 =
+* Added four optional per-rule storefront text formats for unit price, savings, final-tier note and additional quantity note.
+* Supports custom wording in any language using required pricing and quantity tokens. Blank fields retain the existing translatable defaults.
+* No changes to quantity-tier pricing, cart, checkout or order logic.
 
 = 1.0.13 =
 * Updated the plugin text domain to match the WordPress.org plugin slug.

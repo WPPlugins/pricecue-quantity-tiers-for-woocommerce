@@ -92,6 +92,7 @@ final class Rule_Admin
             'label_key'      => __('Bundle', 'pricecue-quantity-tiers-for-woocommerce'),
             'label_singular' => __('{quantity} item', 'pricecue-quantity-tiers-for-woocommerce'),
             'label_plural'   => __('{quantity} items', 'pricecue-quantity-tiers-for-woocommerce'),
+            'storefront_formats' => [],
         ];
 
         $failed_submission = $this->get_failed_submission($post->ID);
@@ -170,6 +171,28 @@ final class Rule_Admin
                         <p class="description"><?php esc_html_e('When customers can buy above the final threshold, PriceCue automatically shows a final-tier per-unit note below the cards.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
                     </td>
                 </tr>
+                <?php foreach ($this->storefront_format_fields() as $key => $field) : ?>
+                    <tr>
+                        <th><label for="pcqt_format_<?php echo esc_attr($key); ?>"><?php echo esc_html($field['label']); ?></label></th>
+                        <td>
+                            <input class="regular-text" id="pcqt_format_<?php echo esc_attr($key); ?>" name="pcqt_storefront_formats[<?php echo esc_attr($key); ?>]" type="text" value="<?php echo esc_attr((string) ($rule['storefront_formats'][$key] ?? '')); ?>" placeholder="<?php echo esc_attr($field['default']); ?>">
+                            <p class="description"><?php echo esc_html(sprintf(
+                                /* translators: %s: required placeholder tokens, which must not be translated. */
+                                __('Required tokens: %s', 'pricecue-quantity-tiers-for-woocommerce'),
+                                implode(', ', Rule_Repository::STOREFRONT_FORMAT_TOKENS[$key])
+                            )); ?></p>
+                            <p class="description"><?php echo esc_html(sprintf(
+                                /* translators: %s: example of formatted storefront text. */
+                                __('Example: %s', 'pricecue-quantity-tiers-for-woocommerce'),
+                                $field['example']
+                            )); ?></p>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                <tr>
+                    <th></th>
+                    <td><p class="description"><?php esc_html_e('Customize these text formats in your preferred language. Keep the required tokens unchanged. Leave blank to use the defaults.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p></td>
+                </tr>
             </table>
 
             <h3><?php esc_html_e('Customer-facing Label', 'pricecue-quantity-tiers-for-woocommerce'); ?></h3>
@@ -230,6 +253,33 @@ final class Rule_Admin
         <?php
     }
 
+    /** @return array<string,array<string,string>> */
+    private function storefront_format_fields(): array
+    {
+        return [
+            'unit_price' => [
+                'label'   => __('Unit price format', 'pricecue-quantity-tiers-for-woocommerce'),
+                'default' => '{price} each',
+                'example' => '$38.00 each',
+            ],
+            'savings' => [
+                'label'   => __('Savings format', 'pricecue-quantity-tiers-for-woocommerce'),
+                'default' => 'Save {savings}',
+                'example' => 'Save $9.60',
+            ],
+            'final_tier' => [
+                'label'   => __('Final tier note', 'pricecue-quantity-tiers-for-woocommerce'),
+                'default' => '{quantity}+ units stay {unit_price} each.',
+                'example' => '3+ units stay $38.00 each.',
+            ],
+            'additional' => [
+                'label'   => __('Additional quantity note', 'pricecue-quantity-tiers-for-woocommerce'),
+                'default' => '{quantity} units × {unit_price} = {total}',
+                'example' => '4 units × $38.00 = $152.00',
+            ],
+        ];
+    }
+
     public function save_rule(int $post_id, \WP_Post $post, bool $update): void
     {
         unset($update);
@@ -268,10 +318,37 @@ final class Rule_Admin
         $singular   = isset($_POST['pcqt_label_singular']) ? sanitize_text_field(wp_unslash($_POST['pcqt_label_singular'])) : '';
         $plural     = isset($_POST['pcqt_label_plural']) ? sanitize_text_field(wp_unslash($_POST['pcqt_label_plural'])) : '';
 
+        $formats = $this->rules->get_storefront_formats($post_id);
+        $submitted_formats = isset($_POST['pcqt_storefront_formats']) && is_array($_POST['pcqt_storefront_formats'])
+            ? wp_unslash($_POST['pcqt_storefront_formats']) : [];
+        foreach (Rule_Repository::STOREFRONT_FORMAT_TOKENS as $key => $tokens) {
+            if (isset($submitted_formats[$key]) && is_string($submitted_formats[$key])) {
+                $formats[$key] = sanitize_text_field($submitted_formats[$key]);
+            }
+        }
+
         $validation = $this->validate_submission($post_id, $product_ids, $raw_tiers);
+        if (! is_wp_error($validation)) {
+            foreach ($this->storefront_format_fields() as $key => $field) {
+                if ('' === $formats[$key]) {
+                    continue;
+                }
+                foreach (Rule_Repository::STOREFRONT_FORMAT_TOKENS[$key] as $token) {
+                    if (false === strpos($formats[$key], $token)) {
+                        $validation = new \WP_Error('pcqt_missing_format_token', sprintf(
+                            /* translators: 1: storefront format field name, 2: required placeholder token. */
+                            __('%1$s must include %2$s.', 'pricecue-quantity-tiers-for-woocommerce'),
+                            $field['label'],
+                            $token
+                        ));
+                        break 2;
+                    }
+                }
+            }
+        }
         if (is_wp_error($validation)) {
             $this->validation_failed_this_request = true;
-            $this->store_failed_submission($post_id, $is_enabled, $product_ids, $raw_tiers, $heading, $label_key, $singular, $plural);
+            $this->store_failed_submission($post_id, $is_enabled, $product_ids, $raw_tiers, $heading, $label_key, $singular, $plural, $formats);
             $this->set_notice(
                 sprintf(
                     /* translators: %s: validation error */
@@ -304,6 +381,11 @@ final class Rule_Admin
         update_post_meta($post_id, Rule_Repository::META_LABEL_KEY, $label_key);
         update_post_meta($post_id, Rule_Repository::META_LABEL_SINGULAR, $singular);
         update_post_meta($post_id, Rule_Repository::META_LABEL_PLURAL, $plural);
+        if (array_filter($formats, static fn(string $value): bool => '' !== $value)) {
+            update_post_meta($post_id, Rule_Repository::META_STOREFRONT_FORMATS, wp_slash($formats));
+        } else {
+            delete_post_meta($post_id, Rule_Repository::META_STOREFRONT_FORMATS);
+        }
 
         foreach (array_diff($old_product_ids, $product_ids) as $removed_id) {
             $this->rules->clear_rule_id_for_product((int) $removed_id, $post_id);
@@ -475,7 +557,8 @@ final class Rule_Admin
         string $heading,
         string $label_key,
         string $singular,
-        string $plural
+        string $plural,
+        array $formats
     ): void
     {
         $user_id = get_current_user_id();
@@ -506,6 +589,7 @@ final class Rule_Admin
             'label_key'      => $label_key,
             'label_singular' => $singular,
             'label_plural'   => $plural,
+            'storefront_formats' => $formats,
         ];
 
         set_transient($this->failed_submission_key($user_id, $post_id), $payload, 15 * MINUTE_IN_SECONDS);

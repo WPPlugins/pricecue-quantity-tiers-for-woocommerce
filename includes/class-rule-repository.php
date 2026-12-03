@@ -19,6 +19,15 @@ final class Rule_Repository
     public const META_LABEL_KEY      = '_pcqt_label_key';
     public const META_LABEL_SINGULAR = '_pcqt_label_singular';
     public const META_LABEL_PLURAL   = '_pcqt_label_plural';
+    public const META_STOREFRONT_FORMATS = '_pcqt_storefront_formats';
+
+    public const STOREFRONT_FORMAT_TOKENS = [
+        'unit_price' => ['{price}'],
+        'savings'    => ['{savings}'],
+        'final_tier' => ['{quantity}', '{unit_price}'],
+        'additional' => ['{quantity}', '{unit_price}', '{total}'],
+    ];
+
     public const PRODUCT_RULE_META   = '_pcqt_rule_id';
 
     public function register_hooks(): void
@@ -115,7 +124,28 @@ final class Rule_Repository
             'label_key'      => (string) (get_post_meta($rule_id, self::META_LABEL_KEY, true) ?: __('Bundle', 'pricecue-quantity-tiers-for-woocommerce')),
             'label_singular' => (string) (get_post_meta($rule_id, self::META_LABEL_SINGULAR, true) ?: __('{quantity} item', 'pricecue-quantity-tiers-for-woocommerce')),
             'label_plural'   => (string) (get_post_meta($rule_id, self::META_LABEL_PLURAL, true) ?: __('{quantity} items', 'pricecue-quantity-tiers-for-woocommerce')),
+            'storefront_formats' => $this->get_storefront_formats($rule_id),
         ];
+    }
+
+    /** @return array<string,string> */
+    public function get_storefront_formats(int $rule_id): array
+    {
+        $stored = get_post_meta($rule_id, self::META_STOREFRONT_FORMATS, true);
+        $formats = [];
+        foreach (self::STOREFRONT_FORMAT_TOKENS as $key => $tokens) {
+            $value = is_array($stored) && isset($stored[$key]) && is_string($stored[$key])
+                ? trim($stored[$key]) : '';
+            $formats[$key] = $value;
+            foreach ($tokens as $token) {
+                if (false === strpos($value, $token)) {
+                    $formats[$key] = '';
+                    break;
+                }
+            }
+        }
+
+        return $formats;
     }
 
     /**

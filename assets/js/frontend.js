@@ -64,10 +64,12 @@
             if (quantity > threshold && threshold > 0) {
                 const template = helper.dataset.pcqtMoreTemplate || '{quantity} units × {unit_price} = {total}';
                 const total = quantity * unitPrice;
-                helper.textContent = template
-                    .replace('{quantity}', String(quantity))
-                    .replace('{unit_price}', formatPrice(unitPrice, helper))
-                    .replace('{total}', formatPrice(total, helper));
+                const values = {
+                    quantity: String(quantity),
+                    unit_price: formatPrice(unitPrice, helper),
+                    total: formatPrice(total, helper)
+                };
+                helper.textContent = template.replace(/\{(quantity|unit_price|total)\}/g, (_, token) => values[token]);
                 helper.classList.add('is-expanded');
                 return;
             }

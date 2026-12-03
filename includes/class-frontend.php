@@ -129,6 +129,7 @@ final class Frontend
         $pcqt_final_unit      = $final_unit;
         $pcqt_show_final_help = $show_final_help;
         $pcqt_price_format    = $price_format;
+        $pcqt_storefront_formats = $rule['storefront_formats'];
 
         $template = PCQT_PATH . 'templates/tier-selector.php';
         if (is_readable($template)) {
