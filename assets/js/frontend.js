@@ -1,135 +1,95 @@
 (() => {
     'use strict';
 
-    const numberValue = (value, fallback = 0) => {
-        const parsed = Number.parseFloat(value);
-        return Number.isFinite(parsed) ? parsed : fallback;
-    };
-
-
-    const formatPrice = (value, helper) => {
-        const decimals = Math.max(0, Number.parseInt(helper.dataset.pcqtPriceDecimals || '2', 10) || 0);
-        const decimalSeparator = helper.dataset.pcqtDecimalSeparator ?? '.';
-        const thousandSeparator = helper.dataset.pcqtThousandSeparator ?? ',';
-        const currencySymbol = helper.dataset.pcqtCurrencySymbol ?? '';
-        const priceFormat = helper.dataset.pcqtPriceFormat || '%1$s%2$s';
-        const absolute = Math.abs(numberValue(value, 0));
-        const fixed = absolute.toFixed(decimals);
-        const parts = fixed.split('.');
-        const whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandSeparator);
-        const formattedNumber = decimals > 0
-            ? `${whole}${decimalSeparator}${parts[1] || ''.padEnd(decimals, '0')}`
-            : whole;
-        const formatted = priceFormat
-            .replace('%1$s', currencySymbol)
-            .replace('%2$s', formattedNumber)
-            .replace(/&nbsp;/g, '\u00a0');
-
-        return numberValue(value, 0) < 0 ? `-${formatted}` : formatted;
-    };
-
     const initSelector = (selector) => {
         const form = selector.closest('form.cart');
-        if (!form) return;
-
-        const quantityInput = form.querySelector('input.qty');
-        if (!quantityInput) return;
+        if (!form || form.classList.contains('pcqt-quantity-controlled')) return;
 
         const radios = Array.from(selector.querySelectorAll('input[data-pcqt-threshold]'));
         if (!radios.length) return;
 
-        const helper = selector.querySelector('[data-pcqt-helper]');
-        const helperBaseText = helper ? helper.textContent.trim() : '';
+        // Keep the native submitted quantity, including themes that already hide it.
+        const quantityFields = form.querySelectorAll('[name="quantity"]');
+        if (quantityFields.length > 1) return;
+        let quantityInput = quantityFields[0];
+        if (quantityInput && (quantityInput.tagName !== 'INPUT' || quantityInput.disabled)) return;
 
-        const enabledRadios = () => radios.filter((radio) => !radio.disabled);
+        const isValid = (radio) => {
+            const qty = Number(radio.value);
+            if (radio.disabled || !Number.isSafeInteger(qty) || qty < 1) return false;
+            if (!quantityInput) return true;
+            const min = quantityInput.min === '' ? 1 : Number(quantityInput.min);
+            const max = quantityInput.max === '' ? Infinity : Number(quantityInput.max);
+            if (qty < min || qty > max) return false;
+            const step = quantityInput.step === 'any' ? 0 : Number(quantityInput.step || 1);
+            const base = quantityInput.min === '' ? Number(quantityInput.getAttribute('value') || 0) : min;
+            return !(step > 0) || Math.abs((qty - base) / step - Math.round((qty - base) / step)) < 1e-8;
+        };
 
-        const setSelected = (selected) => {
-            radios.forEach((radio) => {
-                const active = radio === selected;
-                radio.checked = active;
-
+        radios.forEach((radio) => {
+            if (!isValid(radio)) {
+                radio.disabled = true;
                 const card = radio.closest('.pcqt-tier-card');
-                if (card) {
-                    card.classList.toggle('is-selected', active);
+                if (card) card.classList.add('is-disabled');
+            }
+        });
+        const available = radios.filter((radio) => !radio.disabled);
+        if (!available.length) return;
+
+        // Some product templates omit the quantity input completely. Supply one
+        // only when there is no existing field to submit.
+        if (!quantityInput) {
+            quantityInput = document.createElement('input');
+            quantityInput.type = 'hidden';
+            quantityInput.name = 'quantity';
+            form.appendChild(quantityInput);
+        }
+
+        let selected = available.find((radio) => Number(radio.value) === Number(quantityInput.value)) || available[0];
+        let syncing = false;
+
+        const sync = (notify = false) => {
+            if (syncing) return;
+            syncing = true;
+            try {
+                radios.forEach((radio) => {
+                    const active = radio === selected;
+                    radio.checked = active;
+                    const card = radio.closest('.pcqt-tier-card');
+                    if (card) card.classList.toggle('is-selected', active);
+                });
+                const changed = quantityInput.value !== selected.value;
+                quantityInput.value = selected.value;
+                if (notify && changed) {
+                    quantityInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    quantityInput.dispatchEvent(new Event('change', { bubbles: true }));
                 }
-            });
-        };
-
-        const updateHelper = (quantity) => {
-            if (!helper) return;
-
-            const threshold = numberValue(helper.dataset.pcqtFinalThreshold, 0);
-            const unitPrice = numberValue(helper.dataset.pcqtFinalUnitPrice, 0);
-
-            if (quantity > threshold && threshold > 0) {
-                const template = helper.dataset.pcqtMoreTemplate || '{quantity} units × {unit_price} = {total}';
-                const total = quantity * unitPrice;
-                const values = {
-                    quantity: String(quantity),
-                    unit_price: formatPrice(unitPrice, helper),
-                    total: formatPrice(total, helper)
-                };
-                helper.textContent = template.replace(/\{(quantity|unit_price|total)\}/g, (_, token) => values[token]);
-                helper.classList.add('is-expanded');
-                return;
+                // A theme listener must not leave a different quantity selected.
+                quantityInput.value = selected.value;
+            } finally {
+                syncing = false;
             }
-
-            helper.textContent = helperBaseText;
-            helper.classList.remove('is-expanded');
-        };
-
-        const syncFromQuantity = () => {
-            const quantity = numberValue(quantityInput.value, 1);
-            let selected = null;
-            let bestThreshold = -Infinity;
-
-            enabledRadios().forEach((radio) => {
-                const threshold = numberValue(radio.dataset.pcqtThreshold, 0);
-                if (threshold <= quantity && threshold > bestThreshold) {
-                    bestThreshold = threshold;
-                    selected = radio;
-                }
-            });
-
-            if (!selected) {
-                selected = enabledRadios()[0] || null;
-            }
-
-            if (selected) {
-                setSelected(selected);
-            }
-
-            updateHelper(quantity);
         };
 
         radios.forEach((radio) => {
             radio.addEventListener('change', () => {
                 if (!radio.checked || radio.disabled) return;
-
-                let target = numberValue(radio.dataset.pcqtThreshold, 1);
-                const min = numberValue(quantityInput.min, 1);
-                const max = quantityInput.max === '' ? Infinity : numberValue(quantityInput.max, Infinity);
-                const step = quantityInput.step && quantityInput.step !== 'any'
-                    ? numberValue(quantityInput.step, 1)
-                    : 1;
-
-                target = Math.max(min, Math.min(max, target));
-
-                if (step > 0 && Number.isFinite(step)) {
-                    const steps = Math.round((target - min) / step);
-                    target = min + (steps * step);
-                }
-
-                quantityInput.value = String(target);
-                quantityInput.dispatchEvent(new Event('input', { bubbles: true }));
-                quantityInput.dispatchEvent(new Event('change', { bubbles: true }));
-                syncFromQuantity();
+                selected = radio;
+                sync(true);
             });
         });
+        quantityInput.addEventListener('input', () => sync());
+        quantityInput.addEventListener('change', () => sync());
+        form.addEventListener('submit', () => sync(), true);
 
-        quantityInput.addEventListener('input', syncFromQuantity);
-        quantityInput.addEventListener('change', syncFromQuantity);
-        syncFromQuantity();
+        sync(true);
+        // Hide the quantity wrapper (including native +/- controls), not the field
+        // itself from form submission. Do not affect unrelated forms or products.
+        const wrapper = quantityInput.closest('.quantity');
+        (wrapper && form.contains(wrapper) && !wrapper.contains(selector) ? wrapper : quantityInput)
+            .classList.add('pcqt-quantity-hidden');
+        form.classList.add('pcqt-quantity-controlled');
+        selector.hidden = false;
     };
 
     const init = () => {

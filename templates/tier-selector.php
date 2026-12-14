@@ -5,10 +5,6 @@
  * @var array<int,array<string,mixed>> $pcqt_cards
  * @var int $pcqt_product_id
  * @var string $pcqt_heading
- * @var int $pcqt_final_threshold
- * @var float $pcqt_final_unit
- * @var bool $pcqt_show_final_help
- * @var string $pcqt_price_format
  * @var array<string,string> $pcqt_storefront_formats
  */
 
@@ -20,7 +16,7 @@ $pcqt_render_format = static function (string $key, array $replacements, callabl
     return '' === $format ? $default($replacements) : strtr(esc_html($format), $replacements);
 };
 ?>
-<div class="pcqt-selector" data-pcqt-selector>
+<div class="pcqt-selector" data-pcqt-selector hidden>
     <div class="pcqt-selector__heading">
         <span><?php echo esc_html($pcqt_heading); ?></span>
     </div>
@@ -29,6 +25,7 @@ $pcqt_render_format = static function (string $key, array $replacements, callabl
         <?php foreach ($pcqt_cards as $pcqt_card) : ?>
             <?php
             $pcqt_threshold     = (int) $pcqt_card['threshold'];
+            $pcqt_single_unit   = 1 === (int) $pcqt_card['total_qty'];
             $pcqt_available     = ! empty($pcqt_card['available']);
             $pcqt_regular_total = (float) $pcqt_card['regular_total'];
             $pcqt_tier_total    = (float) $pcqt_card['tier_total'];
@@ -58,13 +55,25 @@ $pcqt_render_format = static function (string $key, array $replacements, callabl
                             <?php
                             echo wp_kses_post(
                                 $pcqt_render_format(
-                                    'unit_price',
-                                    ['{price}' => wc_price((float) $pcqt_card['unit_price'])],
-                                    static fn(array $values): string => sprintf(
-                                        /* translators: %s formatted price */
-                                        __('%s each', 'pricecue-quantity-tiers-for-woocommerce'),
-                                        $values['{price}']
-                                    )
+                                    $pcqt_single_unit ? 'single_unit_price' : 'unit_price',
+                                    [
+                                        '{price}' => wc_price((float) $pcqt_card['unit_price']),
+                                        '{buy_qty}' => (string) $pcqt_threshold,
+                                        '{free_qty}' => (string) $pcqt_card['free_qty'],
+                                        '{total_qty}' => (string) $pcqt_card['total_qty'],
+                                    ],
+                                    $pcqt_single_unit
+                                        ? static fn(array $values): string => sprintf(
+                                            /* translators: %s: formatted unit price. */
+                                            __('%s each', 'pricecue-quantity-tiers-for-woocommerce'),
+                                            $values['{price}']
+                                        )
+                                        : static fn(array $values): string => sprintf(
+                                            /* translators: 1: total units received, 2: formatted effective unit price. */
+                                            __('%1$s in total, %2$s each', 'pricecue-quantity-tiers-for-woocommerce'),
+                                            $values['{total_qty}'],
+                                            $values['{price}']
+                                        )
                                 )
                             );
                             ?>
@@ -102,39 +111,4 @@ $pcqt_render_format = static function (string $key, array $replacements, callabl
         <?php endforeach; ?>
     </div>
 
-    <?php if ($pcqt_show_final_help) : ?>
-        <div
-            class="pcqt-selector__helper"
-            data-pcqt-helper
-            data-pcqt-final-threshold="<?php echo esc_attr((string) $pcqt_final_threshold); ?>"
-            data-pcqt-final-unit-price="<?php echo esc_attr(wc_format_decimal($pcqt_final_unit, wc_get_price_decimals())); ?>"
-            data-pcqt-price-decimals="<?php echo esc_attr((string) wc_get_price_decimals()); ?>"
-            data-pcqt-decimal-separator="<?php echo esc_attr(wc_get_price_decimal_separator()); ?>"
-            data-pcqt-thousand-separator="<?php echo esc_attr(wc_get_price_thousand_separator()); ?>"
-            data-pcqt-currency-symbol="<?php echo esc_attr(get_woocommerce_currency_symbol()); ?>"
-            data-pcqt-price-format="<?php echo esc_attr($pcqt_price_format); ?>"
-            data-pcqt-more-template="<?php echo esc_attr(
-                '' !== ($pcqt_storefront_formats['additional'] ?? '')
-                    ? $pcqt_storefront_formats['additional']
-                    /* translators: {quantity}: selected quantity, {unit_price}: formatted unit price, {total}: formatted line total. */
-                    : __('{quantity} units × {unit_price} = {total}', 'pricecue-quantity-tiers-for-woocommerce')
-            ); ?>"
-            aria-live="polite"
-        >
-            <?php
-            echo wp_kses_post(
-                $pcqt_render_format(
-                    'final_tier',
-                    ['{quantity}' => (string) $pcqt_final_threshold, '{unit_price}' => wc_price($pcqt_final_unit)],
-                    static fn(array $values): string => sprintf(
-                        /* translators: 1: final tier threshold, 2: formatted unit price */
-                        __('%1$d+ units stay %2$s each.', 'pricecue-quantity-tiers-for-woocommerce'),
-                        (int) $values['{quantity}'],
-                        $values['{unit_price}']
-                    )
-                )
-            );
-            ?>
-        </div>
-    <?php endif; ?>
 </div>

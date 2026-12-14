@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.0.15
+Stable tag: 1.0.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,15 +15,15 @@ Create quantity-tier offer cards and server-side per-unit pricing for WooCommerc
 
 PriceCue Quantity Tiers for WooCommerce helps stores create simple quantity-tier pricing for WooCommerce simple products.
 
-Use PriceCue to show quantity offer cards on the product page, keep the native WooCommerce quantity field as the source of truth, and apply the correct per-unit price in the cart and checkout.
+Use PriceCue to show quantity offer cards on the product page, hide the native quantity control when cards initialize, and apply the correct paid-unit price in the cart and checkout. The underlying WooCommerce quantity field remains authoritative.
 
 Example:
 
 * Quantity 1: $39.99 each
 * Quantity 2: $34.99 each
-* Quantity 3 or more: $29.99 each
+* Quantity 3: $29.99 each
 
-PriceCue uses real WooCommerce cart quantities. If a shopper changes the quantity manually, the plugin resolves the highest qualifying threshold and applies that tier price. The final tier remains active above its threshold, so a 3+ tier can also price quantities such as 4, 5, or 8.
+Customers choose from the configured cards on the product page. Cart quantity editing and existing minimum-threshold pricing remain unchanged. You can optionally display Buy X Get Y Free offers. Free units are display-only: include them manually when shipping. They are not added to WooCommerce order quantities or stock deductions.
 
 = Key features =
 
@@ -31,21 +31,21 @@ PriceCue uses real WooCommerce cart quantities. If a shopper changes the quantit
 * Exact unit price, percentage discount, or fixed amount off per unit.
 * Server-side price resolution from the real WooCommerce quantity.
 * Native WooCommerce quantity field remains authoritative.
-* Quantity card and WooCommerce quantity input stay synchronized.
-* Final-tier helper text for quantities above the last threshold.
-* Editable storefront text formats for unit price, savings and quantity notes in any language.
+* Card-only product-page quantity selection; the native quantity control is hidden when the selector initializes.
+* Optional display-only free quantities, effective price per received unit, total received quantity and savings.
+* Separate editable storefront text formats for single-unit price, multiple-unit price and savings in any language.
 * Customer-facing cart, checkout, and order label based on the actual quantity.
 * Hidden audit metadata for order records.
 * Price ceiling protection: PriceCue will not raise the current WooCommerce product price.
 * Supports rules with zero assigned products, so merchants can prepare rules before assigning products.
 * WooCommerce HPOS compatibility.
-* No analytics, telemetry, remote API calls, gifts, bundles, or upsells.
+* No analytics, telemetry, remote API calls, automatic gift lines, bundles, or upsells.
 
 == Important v1 scope ==
 
 PriceCue 1.x is intentionally focused on whole-unit simple products.
 
-The plugin does not support variable products, product bundles, buy-one-get-one offers, free gifts, companion products, cross-sells, or analytics.
+The plugin does not support variable products, actual gift lines, automated free-unit fulfillment or stock deductions, product bundles, companion products, cross-sells, or analytics. Display-only Buy X Get Y Free offers are supported for the same simple product.
 
 Do not use another dynamic pricing or quantity pricing plugin on the same PriceCue-enabled products.
 
@@ -55,8 +55,8 @@ Do not use another dynamic pricing or quantity pricing plugin on the same PriceC
 2. Upload the plugin ZIP from Plugins > Add New > Upload Plugin, or install it from the WordPress.org plugin directory.
 3. Activate PriceCue Quantity Tiers for WooCommerce.
 4. Go to WooCommerce > PriceCue Quantity Tiers.
-5. Add a rule, assign one or more simple products, and configure unique quantity thresholds beginning at quantity 1.
-6. Configure the storefront selector headline, optional text formats and customer-facing metadata labels as needed. Leave the new text formats blank to use the defaults.
+5. Add a rule, assign one or more simple products, and configure unique paid quantity thresholds beginning at quantity 1. Enter optional Free Qty values for display-only promotions.
+6. Configure the storefront selector headline, optional text formats and customer-facing metadata labels as needed. Leave text formats blank to use the defaults. The single unit price format requires {price}. The multiple units price format requires {total_qty} and {price}; optional tokens are {buy_qty} and {free_qty}. Savings format requires {savings}. The format is chosen by total received quantity, including free units. Existing custom unit price formats are retained as multiple-unit formats; if an older format lacks {total_qty}, add it or clear the field when saving the rule. Configure the new single-unit format separately if needed.
 
 == Pricing behavior ==
 
@@ -90,7 +90,7 @@ No. PriceCue keeps the native WooCommerce product and quantity. It changes the c
 
 = Can customers manually enter quantities above the last tier? =
 
-Yes. The final tier remains active above its threshold. For example, a 3+ tier applies to quantities such as 4, 5, and 8.
+On the product page, customers select the configured cards. Cart quantity editing remains unchanged, and the final tier still applies to quantities above its threshold. Free Qty does not change cart or order quantities; merchants must decide how to fulfill promotions when customers change quantities or combine purchases in the cart.
 
 = Does PriceCue combine different products for quantity pricing? =
 
@@ -111,6 +111,17 @@ No. PriceCue does not include analytics, telemetry, tracking pixels, or remote A
 3. Cart line showing the customer-facing quantity label.
 
 == Changelog ==
+
+= 1.0.17 =
+* Added a separate customizable single-unit price format, without redundant total quantity text by default.
+* Use the multiple-unit format when total received quantity exceeds one, including free units. Existing custom unit price text is retained as the multiple-unit format.
+* Require total quantity and price tokens in newly saved custom multiple-unit formats. Pricing, cart, checkout, order and quantity selection logic remain unchanged.
+
+= 1.0.16 =
+* Added optional Free Qty per tier for display-only offers, with effective per-unit price and savings based on total received quantity.
+* Hide the native product-page quantity control when the offer cards initialize and remove the final-tier and additional-quantity helper notes and settings.
+* Added optional {buy_qty}, {free_qty}, and {total_qty} tokens to the customizable unit price format. Existing custom text is retained.
+* Free units are manually fulfilled; cart quantities, pricing, checkout, order processing and stock deductions remain unchanged.
 
 = 1.0.15 =
 * Added four optional per-rule storefront text formats for unit price, savings, final-tier note and additional quantity note.

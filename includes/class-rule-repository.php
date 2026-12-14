@@ -22,10 +22,9 @@ final class Rule_Repository
     public const META_STOREFRONT_FORMATS = '_pcqt_storefront_formats';
 
     public const STOREFRONT_FORMAT_TOKENS = [
-        'unit_price' => ['{price}'],
-        'savings'    => ['{savings}'],
-        'final_tier' => ['{quantity}', '{unit_price}'],
-        'additional' => ['{quantity}', '{unit_price}', '{total}'],
+        'single_unit_price' => ['{price}'],
+        'unit_price'        => ['{total_qty}', '{price}'],
+        'savings'           => ['{savings}'],
     ];
 
     public const PRODUCT_RULE_META   = '_pcqt_rule_id';
@@ -137,7 +136,10 @@ final class Rule_Repository
             $value = is_array($stored) && isset($stored[$key]) && is_string($stored[$key])
                 ? trim($stored[$key]) : '';
             $formats[$key] = $value;
-            foreach ($tokens as $token) {
+            // Preserve pre-1.0.17 multiple-unit wording until the merchant edits the rule.
+            // New saves require both total quantity and effective price.
+            $read_tokens = 'unit_price' === $key ? ['{price}'] : $tokens;
+            foreach ($read_tokens as $token) {
                 if (false === strpos($value, $token)) {
                     $formats[$key] = '';
                     break;

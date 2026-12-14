@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PriceCue Quantity Tiers for WooCommerce
  * Description: Create mobile-friendly quantity-tier offer cards and server-side per-unit pricing for WooCommerce simple products.
- * Version: 1.0.15
+ * Version: 1.0.17
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * WC requires at least: 8.0
@@ -19,7 +19,7 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-define('PCQT_VERSION', '1.0.15');
+define('PCQT_VERSION', '1.0.17');
 define('PCQT_FILE', __FILE__);
 define('PCQT_PATH', plugin_dir_path(__FILE__));
 define('PCQT_URL', plugin_dir_url(__FILE__));

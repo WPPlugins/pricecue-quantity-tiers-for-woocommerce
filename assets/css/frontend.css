@@ -167,7 +167,7 @@
 .pcqt-tier-card__title-line {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
 }
@@ -177,7 +177,7 @@
     font-size: 15px;
     font-weight: 700;
     line-height: 1.25;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .pcqt-tier-card__badge {
@@ -245,20 +245,6 @@
     white-space: nowrap;
 }
 
-.pcqt-selector__helper {
-    margin: 10px 2px 0;
-    color: var(--pcqt-muted);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-align: center;
-}
-
-.pcqt-selector__helper.is-expanded {
-    color: var(--pcqt-text);
-    font-weight: 600;
-}
-
 @media (max-width: 520px) {
     .pcqt-selector label.pcqt-tier-card {
         gap: 11px;
@@ -322,4 +308,10 @@
     .pcqt-tier-card__compare {
         display: none;
     }
+}
+
+/* Only hide the actual quantity control after the card selector is initialized. */
+.pcqt-selector[hidden],
+form.cart .pcqt-quantity-hidden {
+    display: none !important;
 }

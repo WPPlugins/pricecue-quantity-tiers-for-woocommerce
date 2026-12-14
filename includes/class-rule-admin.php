@@ -104,6 +104,7 @@ final class Rule_Admin
             $rule['tiers'] = [
                 [
                     'threshold'    => 1,
+                    'free_qty'     => 0,
                     'pricing_mode' => Pricing::MODE_UNIT_PRICE,
                     'value'        => '',
                     'title'        => __('Buy 1', 'pricecue-quantity-tiers-for-woocommerce'),
@@ -141,11 +142,12 @@ final class Rule_Admin
             </select>
 
             <h3><?php esc_html_e('Quantity Tiers', 'pricecue-quantity-tiers-for-woocommerce'); ?></h3>
-            <p class="description"><?php esc_html_e('Thresholds are minimum quantities. The highest qualifying threshold remains active until a higher threshold exists.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
+            <p class="description"><?php esc_html_e('Buy Qty is the paid quantity. Free Qty is for offer display only; include free units manually when shipping. Cart pricing still uses minimum quantity thresholds.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
             <table class="widefat striped pcqt-tier-table">
                 <thead>
                     <tr>
-                        <th><?php esc_html_e('Qty', 'pricecue-quantity-tiers-for-woocommerce'); ?></th>
+                        <th><?php esc_html_e('Buy Qty', 'pricecue-quantity-tiers-for-woocommerce'); ?></th>
+                        <th><?php esc_html_e('Free Qty', 'pricecue-quantity-tiers-for-woocommerce'); ?></th>
                         <th><?php esc_html_e('Pricing Mode', 'pricecue-quantity-tiers-for-woocommerce'); ?></th>
                         <th><?php esc_html_e('Value', 'pricecue-quantity-tiers-for-woocommerce'); ?></th>
                         <th><?php esc_html_e('Card Title', 'pricecue-quantity-tiers-for-woocommerce'); ?></th>
@@ -168,7 +170,6 @@ final class Rule_Admin
                     <td>
                         <input class="regular-text" id="pcqt_heading" name="pcqt_heading" type="text" value="<?php echo esc_attr((string) $rule['heading']); ?>">
                         <p class="description"><?php esc_html_e('Shown above the quantity tier cards. Example: Choose your quantity', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
-                        <p class="description"><?php esc_html_e('When customers can buy above the final threshold, PriceCue automatically shows a final-tier per-unit note below the cards.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
                     </td>
                 </tr>
                 <?php foreach ($this->storefront_format_fields() as $key => $field) : ?>
@@ -181,6 +182,13 @@ final class Rule_Admin
                                 __('Required tokens: %s', 'pricecue-quantity-tiers-for-woocommerce'),
                                 implode(', ', Rule_Repository::STOREFRONT_FORMAT_TOKENS[$key])
                             )); ?></p>
+                            <?php if (isset($field['optional_tokens'])) : ?>
+                                <p class="description"><?php echo esc_html(sprintf(
+                                    /* translators: %s: optional placeholder tokens. */
+                                    __('Optional tokens: %s', 'pricecue-quantity-tiers-for-woocommerce'),
+                                    $field['optional_tokens']
+                                )); ?></p>
+                            <?php endif; ?>
                             <p class="description"><?php echo esc_html(sprintf(
                                 /* translators: %s: example of formatted storefront text. */
                                 __('Example: %s', 'pricecue-quantity-tiers-for-woocommerce'),
@@ -231,6 +239,7 @@ final class Rule_Admin
     private function render_tier_row($index, array $tier): void
     {
         $threshold = $tier['threshold'] ?? '';
+        $free_qty  = $tier['free_qty'] ?? 0;
         $mode      = $tier['pricing_mode'] ?? Pricing::MODE_UNIT_PRICE;
         $value     = $tier['value'] ?? '';
         $title     = $tier['title'] ?? '';
@@ -238,6 +247,7 @@ final class Rule_Admin
         ?>
         <tr class="pcqt-tier-row">
             <td><input class="small-text" min="1" step="1" type="number" name="pcqt_tiers[<?php echo esc_attr((string) $index); ?>][threshold]" value="<?php echo esc_attr((string) $threshold); ?>" required></td>
+            <td><input class="small-text" min="0" step="1" type="number" name="pcqt_tiers[<?php echo esc_attr((string) $index); ?>][free_qty]" value="<?php echo esc_attr((string) $free_qty); ?>"></td>
             <td>
                 <select name="pcqt_tiers[<?php echo esc_attr((string) $index); ?>][pricing_mode]">
                     <option value="unit_price" <?php selected($mode, Pricing::MODE_UNIT_PRICE); ?>><?php esc_html_e('Exact unit price', 'pricecue-quantity-tiers-for-woocommerce'); ?></option>
@@ -257,25 +267,21 @@ final class Rule_Admin
     private function storefront_format_fields(): array
     {
         return [
-            'unit_price' => [
-                'label'   => __('Unit price format', 'pricecue-quantity-tiers-for-woocommerce'),
+            'single_unit_price' => [
+                'label'   => __('Single unit price format', 'pricecue-quantity-tiers-for-woocommerce'),
                 'default' => '{price} each',
-                'example' => '$38.00 each',
+                'example' => '$29.99 each',
+            ],
+            'unit_price' => [
+                'label'   => __('Multiple units price format', 'pricecue-quantity-tiers-for-woocommerce'),
+                'default' => '{total_qty} in total, {price} each',
+                'example' => '3 in total, $19.99 each',
+                'optional_tokens' => '{buy_qty}, {free_qty}',
             ],
             'savings' => [
                 'label'   => __('Savings format', 'pricecue-quantity-tiers-for-woocommerce'),
                 'default' => 'Save {savings}',
                 'example' => 'Save $9.60',
-            ],
-            'final_tier' => [
-                'label'   => __('Final tier note', 'pricecue-quantity-tiers-for-woocommerce'),
-                'default' => '{quantity}+ units stay {unit_price} each.',
-                'example' => '3+ units stay $38.00 each.',
-            ],
-            'additional' => [
-                'label'   => __('Additional quantity note', 'pricecue-quantity-tiers-for-woocommerce'),
-                'default' => '{quantity} units × {unit_price} = {total}',
-                'example' => '4 units × $38.00 = $152.00',
             ],
         ];
     }
@@ -466,6 +472,18 @@ final class Rule_Admin
             if ($threshold < 1) {
                 return new \WP_Error('pcqt_invalid_threshold', __('Every quantity threshold must be a positive whole number.', 'pricecue-quantity-tiers-for-woocommerce'));
             }
+            $raw_free = $row['free_qty'] ?? '';
+            $raw_free = is_scalar($raw_free) ? trim((string) $raw_free) : null;
+            if ('' === $raw_free) {
+                $raw_free = '0';
+            }
+            $normalized_free = is_string($raw_free) ? ltrim($raw_free, '0') : '';
+            $free_qty = filter_var('' === $normalized_free ? '0' : $normalized_free, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 0, 'max_range' => PHP_INT_MAX - $threshold],
+            ]);
+            if (! is_string($raw_free) || ! preg_match('/^[0-9]+$/D', $raw_free) || false === $free_qty) {
+                return new \WP_Error('pcqt_invalid_free_qty', __('Free Qty must be a non-negative whole number.', 'pricecue-quantity-tiers-for-woocommerce'));
+            }
             if (isset($thresholds[$threshold])) {
                 return new \WP_Error(
                     'pcqt_duplicate_threshold',
@@ -526,6 +544,7 @@ final class Rule_Admin
             $thresholds[$threshold] = true;
             $tiers[]                = [
                 'threshold'    => $threshold,
+                'free_qty'     => $free_qty,
                 'pricing_mode' => $mode,
                 'value'        => wc_format_decimal($value),
                 'title'        => sanitize_text_field((string) ($row['title'] ?? '')),
@@ -574,6 +593,7 @@ final class Rule_Admin
 
             $tiers[] = [
                 'threshold'    => isset($row['threshold']) ? sanitize_text_field((string) $row['threshold']) : '',
+                'free_qty'     => isset($row['free_qty']) && is_scalar($row['free_qty']) ? sanitize_text_field((string) $row['free_qty']) : '',
                 'pricing_mode' => sanitize_key((string) ($row['pricing_mode'] ?? Pricing::MODE_UNIT_PRICE)),
                 'value'        => isset($row['value']) ? sanitize_text_field((string) $row['value']) : '',
                 'title'        => sanitize_text_field((string) ($row['title'] ?? '')),

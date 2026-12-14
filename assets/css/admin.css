@@ -10,8 +10,14 @@
 }
 
 .pcqt-tier-table th:first-child,
-.pcqt-tier-table td:first-child {
+.pcqt-tier-table td:first-child,
+.pcqt-tier-table th:nth-child(2),
+.pcqt-tier-table td:nth-child(2) {
     width: 80px;
+}
+
+.pcqt-tier-table td:nth-child(-n+2) input {
+    min-width: 55px;
 }
 
 .pcqt-tier-table th:last-child,

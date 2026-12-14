@@ -88,19 +88,36 @@ final class Frontend
 
             $unit_price    = $this->pricing->calculate_unit_price($base_price, $tier);
             $tier_total    = $unit_price * $threshold;
-            $regular_total = $base_price * $threshold;
-            $available     = ! ($max_quantity > 0 && $threshold > $max_quantity);
+            // Promotional units are display-only; the payable quantity and price stay unchanged.
+            $free_qty      = filter_var($tier['free_qty'] ?? 0, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 0, 'max_range' => PHP_INT_MAX - $threshold],
+            ]);
+            $free_qty      = false === $free_qty ? 0 : $free_qty;
+            $total_qty     = $threshold + $free_qty;
+            $regular_total = $base_price * $total_qty;
+            $available     = ! ($max_quantity >= 0 && $threshold > $max_quantity);
             $title         = trim((string) ($tier['title'] ?? ''));
+
+            if ('' === $title && $free_qty > 0) {
+                $title = sprintf(
+                    /* translators: 1: paid quantity, 2: free quantity. */
+                    __('Buy %1$d Get %2$d Free', 'pricecue-quantity-tiers-for-woocommerce'),
+                    $threshold,
+                    $free_qty
+                );
+            }
 
             $cards[] = [
                 'threshold'     => $threshold,
+                'free_qty'      => $free_qty,
+                'total_qty'     => $total_qty,
                 'title'         => '' !== $title ? $title : sprintf(
                     /* translators: %d: quantity threshold. */
                     __('Buy %d', 'pricecue-quantity-tiers-for-woocommerce'),
                     $threshold
                 ),
                 'badge'         => (string) ($tier['badge'] ?? ''),
-                'unit_price'    => $unit_price,
+                'unit_price'    => $tier_total / $total_qty,
                 'tier_total'    => $tier_total,
                 'regular_total' => $regular_total,
                 'available'     => $available,
@@ -113,22 +130,12 @@ final class Frontend
 
         $heading         = trim((string) ($rule['heading'] ?? ''));
         $heading         = '' !== $heading ? $heading : __('Choose your quantity', 'pricecue-quantity-tiers-for-woocommerce');
-        $final_card      = $cards[count($cards) - 1];
-        $final_threshold = (int) $final_card['threshold'];
-        $final_unit      = (float) $final_card['unit_price'];
-        $show_final_help = ! empty($final_card['available']) && ($max_quantity < 1 || $max_quantity > $final_threshold);
-        $price_format    = get_woocommerce_price_format();
-
         wp_enqueue_style('pcqt-frontend', PCQT_URL . 'assets/css/frontend.css', [], PCQT_VERSION);
         wp_enqueue_script('pcqt-frontend', PCQT_URL . 'assets/js/frontend.js', [], PCQT_VERSION, true);
 
         $pcqt_product_id      = $product_id;
         $pcqt_cards           = $cards;
         $pcqt_heading         = $heading;
-        $pcqt_final_threshold = $final_threshold;
-        $pcqt_final_unit      = $final_unit;
-        $pcqt_show_final_help = $show_final_help;
-        $pcqt_price_format    = $price_format;
         $pcqt_storefront_formats = $rule['storefront_formats'];
 
         $template = PCQT_PATH . 'templates/tier-selector.php';
