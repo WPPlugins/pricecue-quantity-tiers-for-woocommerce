@@ -52,5 +52,6 @@ final class Plugin
         $frontend->register_hooks();
         $cart->register_hooks();
         $orders->register_hooks();
+        (new Variable_Offers($this->rules, $this->resolver))->register_hooks();
     }
 }

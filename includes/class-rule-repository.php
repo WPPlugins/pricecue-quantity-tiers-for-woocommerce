@@ -25,6 +25,7 @@ final class Rule_Repository
         'single_unit_price' => ['{price}'],
         'unit_price'        => ['{total_qty}', '{price}'],
         'savings'           => ['{savings}'],
+        'variation_item'    => ['{quantity}'],
     ];
 
     public const PRODUCT_RULE_META   = '_pcqt_rule_id';
@@ -165,12 +166,25 @@ final class Rule_Repository
             return null;
         }
 
+        // A product converted from variable to simple must never interpret bundle totals as unit prices.
+        $product = $this->get_fresh_rule_product($product_id);
+        $bundle = false;
+        foreach ($rule['tiers'] as $tier) {
+            if ('exact_bundle' === ($tier['pricing_mode'] ?? '')) {
+                $bundle = true;
+                break;
+            }
+        }
+        if (! $product || ($product->is_type('simple') && $bundle) || ($product->is_type('variable') && ! $bundle)) {
+            return null;
+        }
+
         return $rule;
     }
 
     public function get_rule_id_for_product(int $product_id): int
     {
-        $product = $this->get_fresh_simple_product($product_id);
+        $product = $this->get_fresh_rule_product($product_id);
         if (! $product) {
             return 0;
         }
@@ -180,7 +194,7 @@ final class Rule_Repository
 
     public function set_rule_id_for_product(int $product_id, int $rule_id): bool
     {
-        $product = $this->get_fresh_simple_product($product_id);
+        $product = $this->get_fresh_rule_product($product_id);
         if (! $product) {
             return false;
         }
@@ -193,7 +207,7 @@ final class Rule_Repository
 
     public function clear_rule_id_for_product(int $product_id, ?int $expected_rule_id = null): bool
     {
-        $product = $this->get_fresh_simple_product($product_id);
+        $product = $this->get_fresh_rule_product($product_id);
         if (! $product) {
             return false;
         }
@@ -206,6 +220,20 @@ final class Rule_Repository
         $product->save_meta_data();
 
         return true;
+    }
+
+    /** A rule is attached to a simple product or variable parent, never a variation. */
+    public function get_fresh_rule_product(int $product_id): ?WC_Product
+    {
+        if ($product_id < 1 || ! function_exists('wc_get_product_object') || ! class_exists('WC_Product_Factory')) {
+            return null;
+        }
+        $type = \WC_Product_Factory::get_product_type($product_id);
+        if (! in_array($type, ['simple', 'variable'], true)) {
+            return null;
+        }
+        $product = wc_get_product_object($type, $product_id);
+        return $product instanceof WC_Product && $product->exists() ? $product : null;
     }
 
     /**

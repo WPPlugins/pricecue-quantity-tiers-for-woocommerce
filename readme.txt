@@ -5,17 +5,17 @@ Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 1.0.17
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Create quantity-tier offer cards and server-side per-unit pricing for WooCommerce simple products.
+Create quantity-tier offer cards and server-side per-unit pricing for WooCommerce simple products and supported variable products.
 
 == Description ==
 
-PriceCue Quantity Tiers for WooCommerce helps stores create simple quantity-tier pricing for WooCommerce simple products.
+PriceCue Quantity Tiers for WooCommerce helps stores create simple quantity-tier pricing for WooCommerce simple and supported variable products.
 
-Use PriceCue to show quantity offer cards on the product page, hide the native quantity control when cards initialize, and apply the correct paid-unit price in the cart and checkout. The underlying WooCommerce quantity field remains authoritative.
+Use PriceCue to show quantity offer cards on the product page, hide the native quantity control when cards initialize, and apply the correct paid-unit price in the cart and checkout. Actual WooCommerce cart quantities remain authoritative.
 
 Example:
 
@@ -28,9 +28,11 @@ Customers choose from the configured cards on the product page. Cart quantity ed
 = Key features =
 
 * Quantity-tier offer cards for simple WooCommerce products.
+* Mixed-variation offers for uniformly priced variable products: choose attributes independently for each purchased unit.
+* Exact bundle pricing for variable parents, with combined cart quantity recalculation and native variation stock management.
 * Exact unit price, percentage discount, or fixed amount off per unit.
 * Server-side price resolution from the real WooCommerce quantity.
-* Native WooCommerce quantity field remains authoritative.
+* Actual WooCommerce cart quantities remain authoritative.
 * Card-only product-page quantity selection; the native quantity control is hidden when the selector initializes.
 * Optional display-only free quantities, effective price per received unit, total received quantity and savings.
 * Separate editable storefront text formats for single-unit price, multiple-unit price and savings in any language.
@@ -43,9 +45,9 @@ Customers choose from the configured cards on the product page. Cart quantity ed
 
 == Important v1 scope ==
 
-PriceCue 1.x is intentionally focused on whole-unit simple products.
+PriceCue supports whole-unit simple products and uniformly priced variable products. Use separate rules for simple and variable products.
 
-The plugin does not support variable products, actual gift lines, automated free-unit fulfillment or stock deductions, product bundles, companion products, cross-sells, or analytics. Display-only Buy X Get Y Free offers are supported for the same simple product.
+Variable rules support up to three consecutive paid-quantity offers starting at 1, with fully specified variation attributes, the same active catalog price and tax settings across purchasable variations, and Free Qty of 0. Wildcard variations and differently priced variations are not supported. Ineligible products retain their native WooCommerce form and pricing. Display-only Buy X Get Y Free offers are supported for simple products only. No automatic gift lines, separate bundle products, companion products, cross-sells or analytics.
 
 Do not use another dynamic pricing or quantity pricing plugin on the same PriceCue-enabled products.
 
@@ -57,6 +59,17 @@ Do not use another dynamic pricing or quantity pricing plugin on the same PriceC
 4. Go to WooCommerce > PriceCue Quantity Tiers.
 5. Add a rule, assign one or more simple products, and configure unique paid quantity thresholds beginning at quantity 1. Enter optional Free Qty values for display-only promotions.
 6. Configure the storefront selector headline, optional text formats and customer-facing metadata labels as needed. Leave text formats blank to use the defaults. The single unit price format requires {price}. The multiple units price format requires {total_qty} and {price}; optional tokens are {buy_qty} and {free_qty}. Savings format requires {savings}. The format is chosen by total received quantity, including free units. Existing custom unit price formats are retained as multiple-unit formats; if an older format lacks {total_qty}, add it or clear the field when saving the rule. Configure the new single-unit format separately if needed.
+
+== Variable product setup ==
+
+1. Create and publish a variable product with fully specified variations sharing one active price and tax treatment.
+2. Assign the variable parent (not a child variation) to a separate PriceCue rule.
+3. Configure tiers 1, 2 and 3 using Exact bundle price and Free Qty 0. Enter the total amount for each offer, not the average price. Totals must be non-decreasing; average unit prices must be non-increasing.
+4. Customize the card titles, unit price and savings formats and the Variation item label (required token {quantity}). WooCommerce supplies attribute labels and values.
+5. The original WooCommerce variation controls and Add to Cart button remain visible. Quantity 1 uses the native selection with no additional panel. Quantity 2 or 3 expands inline, with the first item synchronized to the original variation controls; additional selections use PriceCue text buttons.
+
+Variable pricing aggregates the actual cart quantities across variations of the same parent. Cart edits recalculate from the highest qualifying tier; above the final tier, use its unrounded average and round the parent subtotal once. Exact bundle amounts follow the WooCommerce catalog tax basis, before coupon, shipping and tax-display adjustments. Each cart line is assigned a proportionate share of the rounded parent subtotal. WooCommerce handles native tax and coupon calculation.
+If an active price or tax mismatch develops, the mixed offer is unavailable and native pricing resumes. The plugin never raises the active catalog price. Single-unit purchases use the original WooCommerce submission. Mixed offers use a standard product-page POST through the original button, and standard WooCommerce notices; theme-specific AJAX cart updates for mixed offers are not supported. The variable selector requires the classic WooCommerce variation form and standard variation hooks; unsupported templates fall back to the native form. Always test theme, tax, coupon and checkout behavior before enabling variable offers on a live shop.
 
 == Pricing behavior ==
 
@@ -82,11 +95,11 @@ The audit fields remain stored for traceability but are hidden from WooCommerce'
 
 = Does PriceCue work with variable products? =
 
-No. PriceCue 1.x supports WooCommerce simple products only.
+Yes. Variable parents with uniformly priced, fully specified purchasable variations and consistent tax settings support mixed variation offers. Simple-product rules stay separate.
 
 = Does PriceCue create bundle products or separate cart lines? =
 
-No. PriceCue keeps the native WooCommerce product and quantity. It changes the cart line's unit price based on the resolved tier.
+No separate bundle product is created. For variable offers, native WooCommerce cart lines represent each selected variation; identical selections can merge. PriceCue applies the discount from the combined quantity of the parent.
 
 = Can customers manually enter quantities above the last tier? =
 
@@ -111,6 +124,21 @@ No. PriceCue does not include analytics, telemetry, tracking pixels, or remote A
 3. Cart line showing the customer-facing quantity label.
 
 == Changelog ==
+
+= 1.1.2 =
+* Restore compact, inline text variation buttons; scope styling overrides to PriceCue choices inside the native add-to-cart form. No pricing or purchasing logic changes.
+
+= 1.1.1 =
+* Preserve the original variable product Add to Cart button and variation controls, including native swatch extensions.
+* Use the native form for quantity 1; expand only multi-item offers and synchronize the first item with the native variation.
+* Respect the standard WooCommerce add-to-cart success message filter.
+* Correct variable-cart and order purchase quantity labels to reflect line quantities; preserve parent-based tier pricing.
+
+= 1.1.0 =
+* Added mixed variation quantity offers for uniformly priced variable parent products with inline per-item attribute selection.
+* Added the Exact bundle price mode for variable rules, with combined quantities and rounded parent-subtotal allocation across native cart lines.
+* Added validation for eligible variations, stock and whole-offer submission. Added a customizable variation item label.
+* Existing simple-product pricing, cart, order and storefront source paths remain unchanged.
 
 = 1.0.17 =
 * Added a separate customizable single-unit price format, without redundant total quantity text by default.

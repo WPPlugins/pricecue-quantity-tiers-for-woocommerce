@@ -122,13 +122,13 @@ final class Rule_Admin
             </p>
 
             <h3><?php esc_html_e('Products', 'pricecue-quantity-tiers-for-woocommerce'); ?></h3>
-            <p class="description"><?php esc_html_e('Assign simple WooCommerce products only. A product can belong to only one PriceCue rule.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
+            <p class="description"><?php esc_html_e('Assign simple products or variable parent products, not both in one rule. Variable rules require Exact bundle price for each tier and Free Qty of 0. A product can belong to only one PriceCue rule.', 'pricecue-quantity-tiers-for-woocommerce'); ?></p>
             <select
                 class="wc-product-search"
                 multiple="multiple"
                 style="width: 100%;"
                 name="pcqt_product_ids[]"
-                data-placeholder="<?php esc_attr_e('Search for simple products…', 'pricecue-quantity-tiers-for-woocommerce'); ?>"
+                data-placeholder="<?php esc_attr_e('Search for products…', 'pricecue-quantity-tiers-for-woocommerce'); ?>"
                 data-action="woocommerce_json_search_products"
             >
                 <?php foreach ((array) $rule['product_ids'] as $product_id) : ?>
@@ -253,6 +253,7 @@ final class Rule_Admin
                     <option value="unit_price" <?php selected($mode, Pricing::MODE_UNIT_PRICE); ?>><?php esc_html_e('Exact unit price', 'pricecue-quantity-tiers-for-woocommerce'); ?></option>
                     <option value="percentage" <?php selected($mode, Pricing::MODE_PERCENTAGE); ?>><?php esc_html_e('Percentage off', 'pricecue-quantity-tiers-for-woocommerce'); ?></option>
                     <option value="fixed_discount" <?php selected($mode, Pricing::MODE_FIXED_DISCOUNT); ?>><?php esc_html_e('Fixed amount off / unit', 'pricecue-quantity-tiers-for-woocommerce'); ?></option>
+                    <option value="exact_bundle" <?php selected($mode, Variable_Offers::MODE); ?>><?php esc_html_e('Exact bundle price (variable products)', 'pricecue-quantity-tiers-for-woocommerce'); ?></option>
                 </select>
             </td>
             <td><input class="small-text" min="0" step="0.01" type="number" name="pcqt_tiers[<?php echo esc_attr((string) $index); ?>][value]" value="<?php echo esc_attr((string) $value); ?>" required></td>
@@ -277,6 +278,11 @@ final class Rule_Admin
                 'default' => '{total_qty} in total, {price} each',
                 'example' => '3 in total, $19.99 each',
                 'optional_tokens' => '{buy_qty}, {free_qty}',
+            ],
+            'variation_item' => [
+                'label'   => __('Variation item label', 'pricecue-quantity-tiers-for-woocommerce'),
+                'default' => 'Item {quantity}',
+                'example' => 'Pair 2 (variable offers only)',
             ],
             'savings' => [
                 'label'   => __('Savings format', 'pricecue-quantity-tiers-for-woocommerce'),
@@ -410,15 +416,22 @@ final class Rule_Admin
     private function validate_submission(int $post_id, array $product_ids, array $raw_tiers)
     {
         $assigned_product_prices = [];
+        // The first exact-bundle tier selects the isolated variable-product path.
+        $variable_rule = false;
+        foreach ($raw_tiers as $row) {
+            if (is_array($row) && Variable_Offers::MODE === ($row['pricing_mode'] ?? '')) {
+                $variable_rule = true;
+            }
+        }
 
         foreach ($product_ids as $product_id) {
             $product = wc_get_product($product_id);
-            if (! $product || ! $product->is_type('simple')) {
+            if (! $product || ! $product->is_type($variable_rule ? 'variable' : 'simple')) {
                 return new \WP_Error(
                     'pcqt_invalid_product',
                     sprintf(
                         /* translators: %d: product ID. */
-                        __('Product ID %d is not a simple WooCommerce product.', 'pricecue-quantity-tiers-for-woocommerce'),
+                        __('Product ID %d does not match the rule type. Use only variable parents with Exact bundle price, or only simple products with existing pricing modes.', 'pricecue-quantity-tiers-for-woocommerce'),
                         $product_id
                     )
                 );
@@ -437,6 +450,9 @@ final class Rule_Admin
                 );
             }
 
+            if ($variable_rule && null === Variable_Offers::inspect($product)) {
+                return new \WP_Error('pcqt_variable_ineligible', __('Variable products must have fully specified, purchasable variations with the same active price and tax settings.', 'pricecue-quantity-tiers-for-woocommerce'));
+            }
             $base_price = $this->rules->get_base_price($product_id);
             if (null !== $base_price && $base_price > 0) {
                 $assigned_product_prices[] = [
@@ -451,7 +467,7 @@ final class Rule_Admin
             return new \WP_Error('pcqt_no_tiers', __('Add at least one quantity tier.', 'pricecue-quantity-tiers-for-woocommerce'));
         }
 
-        $allowed_modes = [Pricing::MODE_UNIT_PRICE, Pricing::MODE_PERCENTAGE, Pricing::MODE_FIXED_DISCOUNT];
+        $allowed_modes = $variable_rule ? [Variable_Offers::MODE] : [Pricing::MODE_UNIT_PRICE, Pricing::MODE_PERCENTAGE, Pricing::MODE_FIXED_DISCOUNT];
         $tiers         = [];
         $thresholds    = [];
 
@@ -509,6 +525,9 @@ final class Rule_Admin
             }
 
             $value = (float) $raw_value;
+            if ($variable_rule && ($threshold > 3 || 0 !== $free_qty || ! is_finite($value) || $value <= 0 || round($value, wc_get_price_decimals()) != $value || Variable_Offers::minor($value) < 1)) {
+                return new \WP_Error('pcqt_bundle_invalid', __('Variable offers require quantities 1–3, Free Qty of 0 and a positive bundle price in the store currency precision.', 'pricecue-quantity-tiers-for-woocommerce'));
+            }
             if ($value < 0) {
                 return new \WP_Error('pcqt_negative_value', __('Pricing values cannot be negative.', 'pricecue-quantity-tiers-for-woocommerce'));
             }
@@ -558,6 +577,9 @@ final class Rule_Admin
 
         usort($tiers, static fn(array $a, array $b): int => ((int) $a['threshold']) <=> ((int) $b['threshold']));
 
+        if ($variable_rule && ! Variable_Offers::valid_tiers($tiers)) {
+            return new \WP_Error('pcqt_bundle_tiers', __('Variable tiers must start at 1, use consecutive quantities up to 3, have a price of at least one currency unit of smallest precision per item, and have non-decreasing totals and non-increasing average prices.', 'pricecue-quantity-tiers-for-woocommerce'));
+        }
         return $tiers;
     }
 
